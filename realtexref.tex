@@ -102,9 +102,8 @@
   \fi
 
   % 2. Track \refstepcounter as universal semantic-kind fallback
-  \let\rtr@orig@refstepcounter\refstepcounter
-  \def\refstepcounter#1{%
-    \rtr@orig@refstepcounter{#1}%
+  %    (supports cleveref's optional argument: \refstepcounter[type]{counter})
+  \def\rtr@record@counter#1{%
     \def\rtr@tmpa{#1}%
     \def\rtr@tmpb{parentequation}%
     \ifx\rtr@tmpa\rtr@tmpb
@@ -114,6 +113,16 @@
     \fi
     \gdef\rtr@lasttitle{}%
   }%
+  \let\rtr@orig@refstepcounter\refstepcounter
+  \def\rtr@refstep@opt[#1]#2{%
+    \rtr@orig@refstepcounter[{#1}]{#2}%
+    \rtr@record@counter{#1}%
+  }%
+  \def\rtr@refstep@noopt#1{%
+    \rtr@orig@refstepcounter{#1}%
+    \rtr@record@counter{#1}%
+  }%
+  \def\refstepcounter{\@ifnextchar[\rtr@refstep@opt\rtr@refstep@noopt}%
 
   % 3. Hook \chapter / \chapter* (book/report classes)
   \ifx\@chapter\undefined\else
