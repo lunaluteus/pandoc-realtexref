@@ -150,6 +150,12 @@ assert_grep 'Item.*\[2\]\(#it:two\)' "$BOOK_OUT" "Book Item 2 ref"
 assert_grep 'Figure.*\[1\.1\]\(#fig:diag\)' "$BOOK_OUT" "Book Figure 1.1 ref"
 assert_grep 'Table.*\[1\.1\]\(#tab:sum\)' "$BOOK_OUT" "Book Table 1.1 ref"
 assert_grep 'Appendix.*\[A\]\(#ch:app\)' "$BOOK_OUT" "Book Appendix A ref"
+BOOK_NATIVE="$(cd "$BOOK" && pandoc -f latex \
+  -L "$FILTER" \
+  -M realtexref="$BOOK/book.realtexref" \
+  book.tex -t native)"
+assert_grep '\( "unlabeled-chapter" , \[\] , \[ \( "number" , "2" \) \] \)' "$BOOK_NATIVE" "Book unlabeled chapter 2 number"
+assert_grep '\( "unlabeled-section" , \[\] , \[ \( "number" , "2\.1" \) \] \)' "$BOOK_NATIVE" "Book unlabeled section 2.1 number"
 echo "  PASS"
 
 # ============================================================================

@@ -141,6 +141,17 @@ local function load_sidecar(path)
     end
   end
   fh:close()
+  -- In book/report classes TeX emits level 0 for \chapter, while Pandoc uses level 1
+  -- (shifting \section to 2, \subsection to 3, ...). Normalize when chapters exist.
+  local has_chapter = false
+  for _, s in ipairs(sections) do
+    if s.level == 0 then has_chapter = true; break end
+  end
+  if has_chapter then
+    for _, s in ipairs(sections) do
+      s.level = s.level + 1
+    end
+  end
 end
 
 -- ============================================================================
@@ -420,6 +431,15 @@ local function split_top_level_rows(body)
   return rows
 end
 
+local function resolve_equation_num(key)
+  if key then
+    local e = consume_equation_by_label(key)
+    return (e and e.num) or (labels[key] and labels[key].num)
+  end
+  local e = consume_next_unlabeled_equation()
+  return e and e.num
+end
+
 local NUMBERED_SINGLE_ENVS = { equation = true, multline = true }
 local NUMBERED_MULTI_ENVS  = { align = true, gather = true, flalign = true, alignat = true, eqnarray = true }
 local INNER_MATH_ENVS      = { split = true, aligned = true, gathered = true }
@@ -447,17 +467,16 @@ local function process_display_math(math_el)
     work:match("^(%s*\\begin{([%a%*]+)})(.*)(\\end{[%a%*]+}%s*)$")
   if not env or INNER_MATH_ENVS[env] then
     -- Bare display math (`\[...\]`, `$$...$$`, or Pandoc < 3.8 stripped `\begin{equation}`):
-    -- resolve via leading or inline `\label{...}` if present.
+    -- resolve via inline or leading `\label{...}` if present.
     local inner_key = work:match("\\label%s*{([^}]+)}")
-    local key = leading_labels[1] or (inner_key and trim(inner_key))
+    local key = (inner_key and trim(inner_key)) or leading_labels[1]
     if not key then return math_el end
     if inner_key then
       inner_key = trim(inner_key)
       anchors[#anchors + 1] = pandoc.Span({}, pandoc.Attr(inner_key))
       work = work:gsub("\\label%s*{[^}]+}", "", 1)
     end
-    local e = consume_equation_by_label(key)
-    local num = (e and e.num) or (labels[key] and labels[key].num)
+    local num = resolve_equation_num(key)
     if tag_equations and num and num ~= "" and not work:find("\\tag", 1, true) then
       work = trim(work) .. " \\tag{" .. num .. "}"
     end
@@ -485,14 +504,7 @@ local function process_display_math(math_el)
       end
 
       if not is_trailing_empty and (not suppressed or row_has_tag) then
-        local num = nil
-        if key then
-          local e = consume_equation_by_label(key)
-          num = (e and e.num) or (labels[key] and labels[key].num)
-        else
-          local e = consume_next_unlabeled_equation()
-          num = e and e.num
-        end
+        local num = resolve_equation_num(key)
         if tag_equations and num and num ~= "" and not row_has_tag then
           rtext = rtext:gsub("%s*$", "") .. " \\tag{" .. num .. "} "
         end
@@ -509,14 +521,7 @@ local function process_display_math(math_el)
       body = body:gsub("\\label%s*{[^}]+}", "", 1)
     end
     if not suppressed or has_explicit_tag then
-      local num = nil
-      if key then
-        local e = consume_equation_by_label(key)
-        num = (e and e.num) or (labels[key] and labels[key].num)
-      else
-        local e = consume_next_unlabeled_equation()
-        num = e and e.num
-      end
+      local num = resolve_equation_num(key)
       if tag_equations and num and num ~= "" and not has_explicit_tag then
         body = "\n\\tag{" .. num .. "}" .. body
       end
