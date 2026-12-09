@@ -422,38 +422,46 @@ end
 
 local NUMBERED_SINGLE_ENVS = { equation = true, multline = true }
 local NUMBERED_MULTI_ENVS  = { align = true, gather = true, flalign = true, alignat = true, eqnarray = true }
+local INNER_MATH_ENVS      = { split = true, aligned = true, gathered = true }
 
 local function process_display_math(math_el)
   local text = math_el.text
   local anchors = {}
+  local leading_labels = {}
 
   -- Handle outer subequations wrapper + any leading \label{...} before \begin{...}
-  -- (Pandoc's LaTeX reader strips \begin{subequations} and leaves leading \label{eq:sub} before \begin{align}.)
+  -- (Pandoc strips \begin{subequations}, and Pandoc < 3.8 also strips \begin{equation}.)
   local sub_prefix, sub_inner, sub_suffix =
     text:match("^(%s*\\begin{subequations})(.*)(\\end{subequations}%s*)$")
   local work = sub_inner or text
   while true do
     local k, rest = work:match("^%s*\\label%s*{([^}]+)}(.*)$")
     if not k then break end
-    anchors[#anchors + 1] = pandoc.Span({}, pandoc.Attr(trim(k)))
+    k = trim(k)
+    leading_labels[#leading_labels + 1] = k
+    anchors[#anchors + 1] = pandoc.Span({}, pandoc.Attr(k))
     work = rest
   end
 
   local pre, env, body, post =
     work:match("^(%s*\\begin{([%a%*]+)})(.*)(\\end{[%a%*]+}%s*)$")
-  if not env then
-    -- Bare display math (`\[...\]` or `$$...$$`): only process if explicitly labeled
-    local key = work:match("\\label%s*{([^}]+)}")
+  if not env or INNER_MATH_ENVS[env] then
+    -- Bare display math (`\[...\]`, `$$...$$`, or Pandoc < 3.8 stripped `\begin{equation}`):
+    -- resolve via leading or inline `\label{...}` if present.
+    local inner_key = work:match("\\label%s*{([^}]+)}")
+    local key = leading_labels[1] or (inner_key and trim(inner_key))
     if not key then return math_el end
-    key = trim(key)
-    anchors[#anchors + 1] = pandoc.Span({}, pandoc.Attr(key))
-    local entry = labels[key]
-    consume_equation_by_label(key)
-    local updated = work:gsub("\\label%s*{[^}]+}", "", 1)
-    if tag_equations and entry and not updated:find("\\tag", 1, true) then
-      updated = updated .. " \\tag{" .. entry.num .. "}"
+    if inner_key then
+      inner_key = trim(inner_key)
+      anchors[#anchors + 1] = pandoc.Span({}, pandoc.Attr(inner_key))
+      work = work:gsub("\\label%s*{[^}]+}", "", 1)
     end
-    math_el.text = updated
+    local e = consume_equation_by_label(key)
+    local num = (e and e.num) or (labels[key] and labels[key].num)
+    if tag_equations and num and num ~= "" and not work:find("\\tag", 1, true) then
+      work = trim(work) .. " \\tag{" .. num .. "}"
+    end
+    math_el.text = work
     anchors[#anchors + 1] = math_el
     return anchors
   end

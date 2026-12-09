@@ -9,13 +9,16 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - name: Install Pandoc and TeX Live
+      - uses: pandoc/actions/setup@v1
+        with:
+          version: '3.14'
+
+      - name: Install TeX Live
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            pandoc \
             lmodern \
             texlive-latex-base \
             texlive-latex-recommended \
