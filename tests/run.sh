@@ -31,6 +31,18 @@ assert_not_grep() {
   fi
 }
 
+run_tex() {
+  local dir="$1"
+  local eng="$2"
+  shift 2
+  local log="$TMPDIR/tex_last.log"
+  if ! (cd "$dir" && "$eng" -interaction=nonstopmode "$@" >"$log" 2>&1); then
+    echo "TEX FAILED ($eng $*):" >&2
+    tail -n 45 "$log" >&2
+    exit 1
+  fi
+}
+
 # ============================================================================
 # Suite 1: Article (pdflatex / lualatex / xelatex parity + full feature matrix)
 # ============================================================================
@@ -39,15 +51,13 @@ ART="$TMPDIR/article"
 cp -a "$ROOT/tests/cases/article" "$ART"
 
 for eng in pdflatex lualatex xelatex; do
-  (cd "$ART" && "$eng" -interaction=nonstopmode -jobname="paper_$eng" \
-    "\input{$HOOK}\input{paper.tex}" >/dev/null)
+  run_tex "$ART" "$eng" -jobname="paper_$eng" "\input{$HOOK}\input{paper.tex}"
 done
 diff -u "$ART/paper_pdflatex.realtexref" "$ART/paper_lualatex.realtexref"
 diff -u "$ART/paper_pdflatex.realtexref" "$ART/paper_xelatex.realtexref"
 
 # Also verify custom \realtexreffile override
-(cd "$ART" && pdflatex -interaction=nonstopmode \
-  "\def\realtexreffile{custom.sidecar}\input{$HOOK}\input{paper.tex}" >/dev/null)
+run_tex "$ART" pdflatex "\def\realtexreffile{custom.sidecar}\input{$HOOK}\input{paper.tex}"
 diff -u "$ART/paper_pdflatex.realtexref" "$ART/custom.sidecar"
 
 OUT="$(cd "$ART" && pandoc -f latex --wrap=none \
@@ -126,8 +136,7 @@ echo "  PASS"
 echo "[2/5] Book suite (chapters, appendix, figure, table, enumerate)..."
 BOOK="$TMPDIR/book"
 cp -a "$ROOT/tests/cases/book" "$BOOK"
-(cd "$BOOK" && pdflatex -interaction=nonstopmode -jobname=book \
-  "\input{$HOOK}\input{book.tex}" >/dev/null)
+run_tex "$BOOK" pdflatex -jobname=book "\input{$HOOK}\input{book.tex}"
 BOOK_OUT="$(cd "$BOOK" && pandoc -f latex --wrap=none \
   -L "$FILTER" \
   -M realtexref="$BOOK/book.realtexref" \
@@ -149,8 +158,7 @@ echo "  PASS"
 echo "[3/5] thmtools suite (\\declaretheorem + synthesized headers)..."
 THM="$TMPDIR/thmtools"
 cp -a "$ROOT/tests/cases/thmtools" "$THM"
-(cd "$THM" && pdflatex -interaction=nonstopmode -jobname=thmtools \
-  "\input{$HOOK}\input{thmtools.tex}" >/dev/null)
+run_tex "$THM" pdflatex -jobname=thmtools "\input{$HOOK}\input{thmtools.tex}"
 SIDECAR="$(cat "$THM/thmtools.realtexref")"
 assert_grep '^T<\|>theorem<\|>1\.1<\|>Theorem<\|>$' "$SIDECAR" "thmtools Theorem 1.1 sidecar"
 assert_grep '^T<\|>proposition<\|>1\.1<\|>Proposition<\|>Via Thmtools$' "$SIDECAR" "thmtools Proposition 1.1 sidecar"
@@ -174,8 +182,7 @@ echo "  PASS"
 echo "[4/5] Plain LaTeX suite (zero packages)..."
 PLAIN="$TMPDIR/plain"
 cp -a "$ROOT/tests/cases/plain" "$PLAIN"
-(cd "$PLAIN" && pdflatex -interaction=nonstopmode -jobname=plain \
-  "\input{$HOOK}\input{plain.tex}" >/dev/null)
+run_tex "$PLAIN" pdflatex -jobname=plain "\input{$HOOK}\input{plain.tex}"
 PLAIN_OUT="$(cd "$PLAIN" && pandoc -f latex --wrap=none \
   -L "$FILTER" \
   -M realtexref="$PLAIN/plain.realtexref" \
