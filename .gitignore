@@ -1,0 +1,9 @@
+*.aux
+*.log
+*.out
+*.pdf
+*.toc
+*.realtexref
+*.fls
+*.fdb_latexmk
+*.synctex.gz

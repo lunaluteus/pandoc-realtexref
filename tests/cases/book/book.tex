@@ -1,0 +1,34 @@
+\documentclass{book}
+\usepackage{amsmath,amsthm,hyperref}
+\newtheorem{theorem}{Theorem}[chapter]
+\begin{document}
+\chapter*{Foreword}
+Unnumbered foreword.
+
+\chapter{Foundations}\label{ch:found}
+\section{Basics}\label{sec:basics}
+\begin{theorem}\label{thm:b1}
+In chapter 1.
+\end{theorem}
+
+\begin{enumerate}
+  \item First item\label{it:one}
+  \item Second item\label{it:two}
+\end{enumerate}
+
+\begin{figure}
+\caption{A diagram}\label{fig:diag}
+\end{figure}
+
+\begin{table}
+\caption{A summary table}\label{tab:sum}
+\end{table}
+
+See Chapter~\ref{ch:found}, Section~\ref{sec:basics}, Item~\ref{it:two}, Figure~\ref{fig:diag}, Table~\ref{tab:sum}, and Appendix~\ref{ch:app}.
+
+\appendix
+\chapter{Extra Proofs}\label{ch:app}
+\begin{theorem}
+Unlabeled appendix theorem.
+\end{theorem}
+\end{document}

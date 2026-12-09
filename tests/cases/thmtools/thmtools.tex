@@ -1,0 +1,19 @@
+\documentclass{article}
+\usepackage{amsmath,amsthm,thmtools}
+\declaretheorem[numberwithin=section,name=Theorem]{theorem}
+\declaretheorem[numberwithin=section,name=Proposition]{proposition}
+\declaretheorem[numbered=no,name=Claim]{claim}
+\begin{document}
+\section{First}
+\begin{theorem}\label{t1}
+First theorem.
+\end{theorem}
+
+\begin{proposition}[Via Thmtools]\label{p1}
+First proposition referencing Theorem~\ref{t1}.
+\end{proposition}
+
+\begin{claim}
+Unnumbered claim.
+\end{claim}
+\end{document}

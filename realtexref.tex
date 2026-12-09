@@ -1,0 +1,273 @@
+% realtexref.tex
+% Non-invasive LaTeX2e hook that records exact compiled section, theorem,
+% equation, and label numbers into a clean sidecar file (<jobname>.realtexref)
+% for realtexref.lua.
+%
+% Usage (zero edits to paper.tex):
+%   pdflatex -jobname=paper '\input{realtexref.tex}\input{paper.tex}'
+%   lualatex -jobname=paper '\input{realtexref.tex}\input{paper.tex}'
+%   xelatex  -jobname=paper '\input{realtexref.tex}\input{paper.tex}'
+%
+% Optional: override output path before loading:
+%   pdflatex '\def\realtexreffile{custom.realtexref}\input{realtexref.tex}\input{paper.tex}'
+%
+% Record format (`<|>`-separated, one record per line, exact document order):
+%   S<|><level><|><num><|><kind><|><title>    (heading: chapter/section/...; empty <num> if starred)
+%   T<|><env><|><num><|><headname><|><note>   (theorem env; empty <num> if unnumbered / \newtheorem*)
+%   E<|><env><|><num><|><label>               (numbered display equation row; <label> may be empty)
+%   L<|><key><|><num><|><kind><|><title>      (every \label{key} with exact semantic <kind>)
+
+\makeatletter
+\ifx\rtr@loaded\undefined
+\def\rtr@loaded{1}
+
+% Printable 7-bit ASCII separator (byte-identical across pdfTeX, LuaTeX, XeTeX)
+\def\rtr@sep{<|>}
+
+\newwrite\rtr@out
+\def\rtr@lastkind{}
+\def\rtr@lasttitle{}
+\def\rtr@lastlabel{}
+\def\rtr@inappendix{0}
+\def\rtr@sec@name{section}
+\def\rtr@sec@level{1}
+
+% Safely expand a counter/number expression (handling \protect) and emit a line.
+\def\rtr@emit@S#1#2#3#4{% level, num-expr, kind, raw-title
+  \begingroup
+    \let\protect\@unexpandable@protect
+    \protected@edef\rtr@num{#2}%
+    \immediate\write\rtr@out{%
+      S\rtr@sep#1\rtr@sep\expandafter\detokenize\expandafter{\rtr@num}\rtr@sep#3\rtr@sep\unexpanded{#4}}%
+  \endgroup
+}
+
+\def\rtr@emit@T#1#2#3#4{% env, num-expr, raw-headname, raw-note
+  \begingroup
+    \let\protect\@unexpandable@protect
+    \protected@edef\rtr@num{#2}%
+    \immediate\write\rtr@out{%
+      T\rtr@sep#1\rtr@sep\expandafter\detokenize\expandafter{\rtr@num}\rtr@sep\unexpanded{#3}\rtr@sep\unexpanded{#4}}%
+  \endgroup
+}
+
+\def\rtr@emit@E#1#2#3{% env, num-expr, detokenized-label-key
+  \begingroup
+    \let\protect\@unexpandable@protect
+    \protected@edef\rtr@num{#2}%
+    \immediate\write\rtr@out{%
+      E\rtr@sep#1\rtr@sep\expandafter\detokenize\expandafter{\rtr@num}\rtr@sep#3}%
+  \endgroup
+}
+
+\def\rtr@emit@L#1#2#3#4{% key, num-expr, kind, title-macro
+  \begingroup
+    \let\protect\@unexpandable@protect
+    \protected@edef\rtr@num{#2}%
+    \immediate\write\rtr@out{%
+      L\rtr@sep\detokenize{#1}\rtr@sep\expandafter\detokenize\expandafter{\rtr@num}\rtr@sep#3\rtr@sep\unexpanded\expandafter{#4}}%
+  \endgroup
+}
+
+% Set \rtr@lastkind for a heading type, recognizing \appendix.
+\def\rtr@set@seckind#1{%
+  \gdef\rtr@lastkind{#1}%
+  \ifnum\rtr@inappendix=1\relax
+    \def\rtr@tmpa{#1}%
+    \def\rtr@tmpb{section}%
+    \def\rtr@tmpc{chapter}%
+    \ifx\rtr@tmpa\rtr@tmpb
+      \gdef\rtr@lastkind{appendix}%
+    \else
+      \ifx\rtr@tmpa\rtr@tmpc
+        \gdef\rtr@lastkind{appendix}%
+      \fi
+    \fi
+  \fi
+}
+
+% Install all hooks at begindocument/end (after all packages & \newtheorem calls).
+\AddToHook{begindocument/end}{%
+  \ifx\realtexreffile\undefined
+    \edef\rtr@filename{\jobname.realtexref}%
+  \else
+    \edef\rtr@filename{\realtexreffile}%
+  \fi
+  \immediate\openout\rtr@out=\rtr@filename\relax
+
+  % 1. Track \appendix
+  \ifx\appendix\undefined\else
+    \let\rtr@orig@appendix\appendix
+    \def\appendix{\gdef\rtr@inappendix{1}\rtr@orig@appendix}%
+  \fi
+
+  % 2. Track \refstepcounter as universal semantic-kind fallback
+  \let\rtr@orig@refstepcounter\refstepcounter
+  \def\refstepcounter#1{%
+    \rtr@orig@refstepcounter{#1}%
+    \def\rtr@tmpa{#1}%
+    \def\rtr@tmpb{parentequation}%
+    \ifx\rtr@tmpa\rtr@tmpb
+      \gdef\rtr@lastkind{equation}%
+    \else
+      \xdef\rtr@lastkind{#1}%
+    \fi
+    \gdef\rtr@lasttitle{}%
+  }%
+
+  % 3. Hook \chapter / \chapter* (book/report classes)
+  \ifx\@chapter\undefined\else
+    \let\rtr@orig@chapter\@chapter
+    \def\@chapter[#1]#2{%
+      \rtr@orig@chapter[{#1}]{#2}%
+      \rtr@set@seckind{chapter}%
+      \gdef\rtr@lasttitle{#2}%
+      \ifnum\c@secnumdepth>\m@ne
+        \rtr@emit@S{0}{\thechapter}{\rtr@lastkind}{#2}%
+      \else
+        \rtr@emit@S{0}{}{\rtr@lastkind}{#2}%
+      \fi
+    }%
+  \fi
+  \ifx\@schapter\undefined\else
+    \let\rtr@orig@schapter\@schapter
+    \def\@schapter#1{%
+      \rtr@orig@schapter{#1}%
+      \gdef\rtr@lastkind{chapter}%
+      \gdef\rtr@lasttitle{#1}%
+      \rtr@emit@S{0}{}{chapter}{#1}%
+    }%
+  \fi
+
+  % 4. Hook \@sect (numbered section/subsection/subsubsection/paragraph)
+  \let\rtr@orig@sect\@sect
+  \def\@sect#1#2#3#4#5#6[#7]#8{%
+    \rtr@orig@sect{#1}{#2}{#3}{#4}{#5}{#6}[{#7}]{#8}%
+    \rtr@set@seckind{#1}%
+    \gdef\rtr@lasttitle{#8}%
+    \ifnum#2>\c@secnumdepth
+      \rtr@emit@S{#2}{}{\rtr@lastkind}{#8}%
+    \else
+      \rtr@emit@S{#2}{\csname the#1\endcsname}{\rtr@lastkind}{#8}%
+    \fi
+  }%
+
+  % 5. Hook \@ssect (starred \section*, \subsection*, ...)
+  \let\rtr@orig@startsection\@startsection
+  \def\@startsection#1#2#3#4#5#6{%
+    \gdef\rtr@sec@name{#1}%
+    \gdef\rtr@sec@level{#2}%
+    \rtr@orig@startsection{#1}{#2}{#3}{#4}{#5}{#6}%
+  }%
+  \let\rtr@orig@ssect\@ssect
+  \def\@ssect#1#2#3#4#5{%
+    \rtr@orig@ssect{#1}{#2}{#3}{#4}{#5}%
+    \xdef\rtr@lastkind{\rtr@sec@name}%
+    \gdef\rtr@lasttitle{#5}%
+    \rtr@emit@S{\rtr@sec@level}{}{\rtr@sec@name}{#5}%
+  }%
+
+  % 6. Hook theorem environments (amsthm / thmtools vs standard LaTeX)
+  \@ifpackageloaded{amsthm}{%
+    \let\rtr@orig@begintheorem\@begintheorem
+    \def\@begintheorem#1#2[#3]{%
+      \xdef\rtr@lastkind{\@currenvir}%
+      \gdef\rtr@lasttitle{#3}%
+      \rtr@emit@T{\@currenvir}{#2}{#1}{#3}%
+      \rtr@orig@begintheorem{#1}{#2}[{#3}]%
+    }%
+  }{%
+    \ifx\@begintheorem\undefined\else
+      \let\rtr@orig@begintheorem\@begintheorem
+      \def\@begintheorem#1#2{%
+        \xdef\rtr@lastkind{\@currenvir}%
+        \gdef\rtr@lasttitle{}%
+        \rtr@emit@T{\@currenvir}{#2}{#1}{}%
+        \rtr@orig@begintheorem{#1}{#2}%
+      }%
+    \fi
+    \ifx\@opargbegintheorem\undefined\else
+      \let\rtr@orig@opargbegintheorem\@opargbegintheorem
+      \def\@opargbegintheorem#1#2#3{%
+        \xdef\rtr@lastkind{\@currenvir}%
+        \gdef\rtr@lasttitle{#3}%
+        \rtr@emit@T{\@currenvir}{#2}{#1}{#3}%
+        \rtr@orig@opargbegintheorem{#1}{#2}{#3}%
+      }%
+    \fi
+  }%
+
+  % 7. Hook numbered display equations (amsmath vs standard LaTeX)
+  \@ifpackageloaded{amsmath}{%
+    % Multi-line & tagged displays (align, gather, multline, flalign, ...)
+    \let\rtr@orig@make@display@tag\make@display@tag
+    \def\make@display@tag{%
+      \ifmeasuring@
+        \rtr@orig@make@display@tag
+      \else
+        \def\rtr@eq@hasnum{0}%
+        \if@eqnsw\def\rtr@eq@hasnum{1}\fi
+        \iftag@\def\rtr@eq@hasnum{1}\fi
+        \gdef\rtr@lastlabel{}%
+        \ifnum\rtr@eq@hasnum=1\relax
+          \gdef\rtr@lastkind{equation}%
+          \gdef\rtr@lasttitle{}%
+        \fi
+        \rtr@orig@make@display@tag
+        \ifnum\rtr@eq@hasnum=1\relax
+          \rtr@emit@E{\@currenvir}{\@currentlabel}{\rtr@lastlabel}%
+        \fi
+      \fi
+    }%
+    % Single-line display (equation, equation* with \tag)
+    \let\rtr@orig@endmathdisplay@a\endmathdisplay@a
+    \def\endmathdisplay@a{%
+      \def\rtr@eq@hasnum{0}%
+      \if@eqnsw\def\rtr@eq@hasnum{1}\fi
+      \iftag@\def\rtr@eq@hasnum{1}\fi
+      \gdef\rtr@lastlabel{}%
+      \ifnum\rtr@eq@hasnum=1\relax
+        \gdef\rtr@lastkind{equation}%
+        \gdef\rtr@lasttitle{}%
+      \fi
+      \rtr@orig@endmathdisplay@a
+      \ifnum\rtr@eq@hasnum=1\relax
+        \rtr@emit@E{\@currenvir}{\@currentlabel}{\rtr@lastlabel}%
+      \fi
+    }%
+  }{%
+    % Standard LaTeX without amsmath
+    \AddToHook{env/equation/begin}{\gdef\rtr@lastlabel{}}%
+    \let\rtr@orig@eqnnum\@eqnnum
+    \def\@eqnnum{%
+      \gdef\rtr@lastkind{equation}%
+      \gdef\rtr@lasttitle{}%
+      \rtr@emit@E{equation}{\theequation}{\rtr@lastlabel}%
+      \rtr@orig@eqnnum
+    }%
+  }%
+
+  % 8. Hook kernel \label (covers regular \label, hyperref, cleveref, AND amsmath \ltx@label!)
+  \AddToHookWithArguments{label}{%
+    \xdef\rtr@lastlabel{\detokenize{#1}}%
+    \def\rtr@ltitle{}%
+    \ifx\@currentlabelname\undefined
+      \let\rtr@ltitle\rtr@lasttitle
+    \else
+      \ifx\@currentlabelname\@empty
+        \let\rtr@ltitle\rtr@lasttitle
+      \else
+        \let\rtr@ltitle\@currentlabelname
+      \fi
+    \fi
+    \rtr@emit@L{#1}{\@currentlabel}{\rtr@lastkind}{\rtr@ltitle}%
+  }%
+}
+
+% Close sidecar file cleanly at end of document
+\AddToHook{enddocument/afteraux}{%
+  \immediate\closeout\rtr@out
+}
+
+\fi
+\makeatother

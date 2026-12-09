@@ -1,0 +1,23 @@
+\documentclass{article}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\begin{document}
+\section{Plain LaTeX}\label{sec:plain}
+\begin{theorem}[No Packages]\label{thm:plain}
+Plain theorem without amsmath, amsthm, hyperref, or cleveref.
+\end{theorem}
+
+\begin{lemma}
+Unlabeled plain lemma.
+\end{lemma}
+
+\begin{equation}\label{eq:plain}
+1 + 1 = 2
+\end{equation}
+
+\begin{equation}
+2 + 2 = 4
+\end{equation}
+
+See Section~\ref{sec:plain}, Theorem~\ref{thm:plain}, and Equation~(\ref{eq:plain}).
+\end{document}

@@ -1,0 +1,73 @@
+\documentclass{article}
+\usepackage{amsmath,amsthm,hyperref,cleveref}
+\numberwithin{equation}{section}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\theoremstyle{remark}
+\newtheorem*{remark}{Remark}
+\begin{document}
+\section*{Preface}
+Unnumbered preface.
+
+\section{Intro}\label{sec:intro}
+\begin{theorem}[Main Result]\label{thm:main}
+First statement, see \ref{sec:intro}, \eqref{eq:one}, \cref{thm:main,lem:aux}, \Cref{eq:sub:a}, and \nameref{sec:intro}.
+\end{theorem}
+
+\begin{lemma}
+Unlabeled lemma right after Theorem 1.1.
+\end{lemma}
+
+\begin{lemma}\label{lem:aux}
+Labeled lemma referencing Theorem~\ref{thm:app} and \eqref{eq:star}.
+\end{lemma}
+
+\begin{remark}
+Unnumbered remark (auto-detected without manual configuration).
+\end{remark}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}]
+Uses Lemma~\ref{lem:aux} and \eqref{eq:sub:c}.
+\end{proof}
+
+\begin{equation}\label{eq:one}
+a^2 + b^2 = c^2
+\end{equation}
+
+\begin{equation}
+e^{i\pi} + 1 = 0
+\end{equation}
+
+\begin{equation*}
+\text{unnumbered equation}
+\end{equation*}
+
+\begin{equation*}\tag{$\star$}\label{eq:star}
+x = y
+\end{equation*}
+
+\begin{subequations}\label{eq:sub}
+\begin{align}
+x &= 1 \label{eq:sub:a} \\
+y &= 2 \nonumber \\
+z &= 3 \\
+w &= 4 \label{eq:sub:c}
+\end{align}
+\end{subequations}
+
+\begin{equation}\label{eq:split}
+\begin{split}
+u &= 1 \\
+  &= 2
+\end{split}
+\end{equation}
+
+\section{Unlabeled Second Section}
+\subsection{Sub}\label{sec:sub}
+\begin{theorem}\label{thm:second}
+In section 2.
+\end{theorem}
+
+\appendix
+\include{sub}
+\end{document}

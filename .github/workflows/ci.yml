@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Pandoc and TeX Live
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pandoc \
+            texlive-latex-base \
+            texlive-latex-recommended \
+            texlive-latex-extra \
+            texlive-xetex \
+            texlive-luatex
+
+      - name: Print tool versions
+        run: |
+          pandoc --version | head -n 2
+          pdflatex --version | head -n 2
+          lualatex --version | head -n 2
+          xelatex --version | head -n 2
+
+      - name: Run test suite
+        run: bash tests/run.sh
