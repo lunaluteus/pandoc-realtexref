@@ -38,7 +38,7 @@ run_tex() {
   local log="$TMPDIR/tex_last.log"
   if ! (cd "$dir" && "$eng" -interaction=nonstopmode "$@" >"$log" 2>&1); then
     echo "TEX FAILED ($eng $*):" >&2
-    tail -n 45 "$log" >&2
+    grep -n -A 5 -B 2 "^!" "$log" >&2 || tail -n 45 "$log" >&2
     exit 1
   fi
 }
